@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>数据同步插件</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="app">
+    <div class="container">
+      <h2>数据同步配置</h2>
+      
+      <!-- 目标表格配置 -->
+      <!-- 当前表格（自动识别） -->
+      <div class="section">
+        <h3>📊 当前表格</h3>
+        <div class="info-row">
+          <label>表格类型：</label>
+          <span id="tableType" class="info-text">检测中...</span>
+        </div>
+        <div class="info-row">
+          <label>表格 ID：</label>
+          <span id="tableId" class="info-text">-</span>
+        </div>
+        <small class="hint">插件已自动识别当前表格</small>
+      </div>
+
+      <!-- 数据拉取配置 -->
+      <div class="section">
+        <h3>⚙️ 数据拉取配置</h3>
+        
+        <!-- 同步模式选择 -->
+        <div class="form-group">
+          <label>同步模式:</label>
+          <div style="display: flex; gap: 20px; margin-top: 8px;">
+            <label style="display: flex; align-items: center; cursor: pointer;">
+              <input type="radio" name="syncMode" value="single" checked style="margin-right: 5px;">
+              <span>单测点模式</span>
+            </label>
+            <label style="display: flex; align-items: center; cursor: pointer;">
+              <input type="radio" name="syncMode" value="multiple" style="margin-right: 5px;">
+              <span>多测点模式</span>
+            </label>
+          </div>
+          <small class="hint">单测点：一个单元格一个测点 | 多测点：一个单元格多个测点（逗号分隔）</small>
+        </div>
+        
+        <!-- 查询ID列名 -->
+        <div class="form-group">
+          <label for="queryColumn">查询ID列名:</label>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <select id="queryColumnSelect" style="flex: 1; padding: 8px 12px; border: 1px solid #dee0e3; border-radius: 4px; font-size: 14px;">
+              <option value="">-- 选择字段 --</option>
+            </select>
+            <span style="color: #86909c;">或</span>
+            <input type="text" id="queryColumn" value="查询id" placeholder="自定义列名" style="flex: 1;">
+          </div>
+          <small class="hint">从下拉框选择字段，或手动输入列名</small>
+        </div>
+        
+        <!-- 多测点模式配置 -->
+        <div id="multiplePointConfig" style="display: none;">
+          <div class="form-group">
+            <label for="targetTableId">目标表格 ID:</label>
+            <div style="display: flex; gap: 10px; align-items: center;">
+              <select id="targetTableSelect" style="flex: 1; padding: 8px 12px; border: 1px solid #dee0e3; border-radius: 4px; font-size: 14px;">
+                <option value="">-- 选择目标表格 --</option>
+              </select>
+              <span style="color: #86909c;">或</span>
+              <input type="text" id="targetTableId" placeholder="手动输入 Table ID" style="flex: 1;">
+            </div>
+            <small class="hint">从下拉框选择表格，或手动输入 Table ID（如：tblxxxxxx）</small>
+          </div>
+          <div class="form-group">
+            <label for="pointDelimiter">测点分隔符:</label>
+            <input type="text" id="pointDelimiter" value="," placeholder="默认为逗号" style="width: 100px;">
+            <small class="hint">多个测点之间的分隔符（默认：逗号）</small>
+          </div>
+          <div class="form-group">
+            <label for="pointDelay">测点请求延时 (ms):</label>
+            <input type="number" id="pointDelay" value="200" placeholder="200" style="width: 100px;">
+            <small class="hint">每个测点请求之间的延时（毫秒）</small>
+          </div>
+        </div>
+        
+        <button id="saveConfig" class="btn btn-primary">保存配置</button>
+      </div>
+
+      <!-- 开始同步 -->
+      <div class="section">
+        <h3>🚀 开始同步</h3>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button id="startSync" class="btn btn-success">开始数据拉取</button>
+          <button id="pauseSync" class="btn btn-warning" disabled>暂停</button>
+          <button id="resumeSync" class="btn btn-info" disabled>继续</button>
+          <button id="stopSync" class="btn btn-danger" disabled>停止拉取</button>
+        </div>
+        <small class="hint" style="display: block; margin-top: 10px;">
+          💡 暂停后可以换表继续，系统会自动跳过已完成的测点
+        </small>
+      </div>
+
+      <!-- 换表对话框 -->
+      <div id="tableSwitchDialog" class="dialog" style="display: none;">
+        <div class="dialog-content">
+          <h3>🔄 换表继续</h3>
+          <p>同步已暂停。如需换到新表格继续，请选择目标表格：</p>
+          <div class="form-group">
+            <label for="newTargetTableId">新目标表格 ID（可选）:</label>
+            <select id="newTargetTableSelect" style="width: 100%; padding: 8px 12px; border: 1px solid #dee0e3; border-radius: 4px; font-size: 14px; margin-bottom: 10px;">
+              <option value="">-- 选择新表格（或留空使用原表格）--</option>
+            </select>
+            <input type="text" id="newTargetTableId" placeholder="或手动输入新表格 ID">
+            <small class="hint">留空则继续使用原表格</small>
+          </div>
+          <div style="display: flex; gap: 10px; margin-top: 15px;">
+            <button id="confirmTableSwitch" class="btn btn-primary">确认</button>
+            <button id="cancelTableSwitch" class="btn btn-secondary">取消</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 高级配置（折叠） -->
+      <div class="section">
+        <h3 style="cursor: pointer;" onclick="toggleAdvanced()">
+          🔧 高级配置（可选）
+          <span id="advancedToggle" style="font-size: 12px; color: #86909c;">▼</span>
+        </h3>
+        <div id="advancedConfig" style="display: none;">
+          <div class="form-group">
+            <label for="appId">飞书 App ID:</label>
+            <input type="text" id="appId" placeholder="可选，用于飞书 API 调用">
+          </div>
+          <div class="form-group">
+            <label for="appSecret">飞书 App Secret:</label>
+            <input type="password" id="appSecret" placeholder="可选，用于飞书 API 调用">
+          </div>
+          <div class="form-group">
+            <label for="apiUrl">API 地址:</label>
+            <input type="text" id="apiUrl" value="http://localhost:3001" placeholder="API URL">
+            <small class="hint">默认使用代理服务器，避免 CORS 问题</small>
+          </div>
+          <div class="form-group">
+            <label for="authHeader">Authorization Header:</label>
+            <input type="text" id="authHeader" value="Basic dGVjaG5pcXVlX2NlbnRlcjoyMVZpYW5ldEBWbmV0LmNvbQ==" placeholder="Authorization header value">
+            <small class="hint">格式：Basic [base64编码的用户名:密码]</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- 进度显示 -->
+      <div class="section">
+        <div class="progress-info">
+          <div>状态: <span id="status">就绪</span></div>
+          <div>进度: <span id="progress">0/0</span></div>
+          <div>成功: <span id="successCount">0</span></div>
+          <div>失败: <span id="failCount">0</span></div>
+        </div>
+        <div id="logContainer" class="log-container"></div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./main.js"></script>
+  <script>
+    // 切换高级配置显示
+    function toggleAdvanced() {
+      const config = document.getElementById('advancedConfig');
+      const toggle = document.getElementById('advancedToggle');
+      if (config.style.display === 'none') {
+        config.style.display = 'block';
+        toggle.textContent = '▲';
+      } else {
+        config.style.display = 'none';
+        toggle.textContent = '▼';
+      }
+    }
+  </script>
+</body>
+</html>
